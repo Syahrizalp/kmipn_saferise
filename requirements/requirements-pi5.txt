@@ -1,0 +1,11 @@
+# Dependency tambahan HANYA untuk Raspberry Pi 5 (environment controller).
+# Dipisah dari requirements.txt karena lgpio tidak bisa di-install di Windows/laptop.
+#
+# Sebelum pip install, di Pi jalankan:
+#   sudo apt install -y python3-dev swig libgpiod2 liblgpio-dev
+# Pakai venv dengan: python3 -m venv .venv --system-site-packages
+paho-mqtt
+gpiozero
+lgpio
+adafruit-circuitpython-dht
+pyserial

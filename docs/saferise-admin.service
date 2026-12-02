@@ -1,0 +1,14 @@
+[Unit]
+Description=SafeRise web admin
+After=network-online.target
+
+[Service]
+User=saferise
+WorkingDirectory=/home/saferise/saferise_python
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/saferise/iot-test/bin/python app/admin_server.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

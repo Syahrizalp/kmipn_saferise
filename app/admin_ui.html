@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafeRise Admin</title>
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --text:#1d2733; --muted:#6b7785; --line:#dde3ea;
+          --ok:#1b8a4b; --warn:#c77700; --bad:#d32f2f; --accent:#1565c0; --okbg:#e3f5ea; --badbg:#fde7e7; --warnbg:#fff2dc; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12171d; --card:#1b232c; --text:#e6ebf0; --muted:#93a1b1; --line:#2c3743;
+            --ok:#4cc57d; --warn:#f0a03a; --bad:#ff6b6b; --accent:#5aa2ff; --okbg:#173225; --badbg:#3a1d1d; --warnbg:#3a2d14; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0 12px 0 0; }
+  .pill { padding:3px 10px; border-radius:99px; font-size:13px; font-weight:600; background:var(--line); color:var(--muted); }
+  .pill.ok { background:var(--okbg); color:var(--ok); } .pill.bad { background:var(--badbg); color:var(--bad); } .pill.warn { background:var(--warnbg); color:var(--warn); }
+  nav { display:flex; gap:6px; padding:10px 16px 0; flex-wrap:wrap; }
+  nav button { padding:8px 14px; border:1px solid var(--line); border-bottom:none; border-radius:8px 8px 0 0; background:var(--bg); color:var(--muted); cursor:pointer; font-size:14px; }
+  nav button.active { background:var(--card); color:var(--text); font-weight:600; }
+  main { padding:16px; }
+  section { display:none; } section.active { display:block; }
+  .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card h2 { margin:0 0 10px; font-size:15px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:6px 14px; }
+  dt { color:var(--muted); } dd { margin:0; font-weight:600; text-align:right; word-break:break-word; }
+  .big { font-size:30px; font-weight:800; text-align:center; padding:10px; border-radius:10px; margin-bottom:10px; background:var(--okbg); color:var(--ok); }
+  .big.danger { background:var(--badbg); color:var(--bad); } .big.off { background:var(--line); color:var(--muted); }
+  img.live { width:100%; border-radius:8px; background:#000; min-height:160px; display:block; }
+  .note { color:var(--muted); font-size:13px; margin:8px 0 0; }
+  .banner { padding:8px 12px; border-radius:8px; background:var(--warnbg); color:var(--warn); font-weight:600; margin-bottom:10px; }
+  button.btn { padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; font-size:14px; }
+  button.btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.btn.danger { background:var(--bad); color:#fff; border-color:var(--bad); }
+  button.btn:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+  label.chk { display:flex; gap:6px; align-items:flex-start; margin:6px 0; }
+  input[type=number], select { padding:6px 8px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--text); }
+  canvas { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--line); touch-action:none; cursor:crosshair; background:#222; }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; overflow:auto; max-height:420px; font-size:12.5px; white-space:pre-wrap; }
+  .msg { min-height:20px; margin-top:8px; font-weight:600; } .msg.ok { color:var(--ok); } .msg.bad { color:var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>SafeRise Admin <span id="camId" style="color:var(--muted);font-weight:400"></span></h1>
+  <span class="pill" id="pPub">Deteksi: ?</span>
+  <span class="pill" id="pEnv">Lingkungan: ?</span>
+  <span class="pill" id="pMqtt">MQTT: ?</span>
+  <span class="pill" id="pAudio">Audio: ?</span>
+</header>
+<nav id="tabs">
+  <button data-tab="ringkasan" class="active">Ringkasan</button>
+  <button data-tab="kalibrasi">Kalibrasi zona</button>
+  <button data-tab="tes">Tes &amp; kontrol</button>
+  <button data-tab="log">Log</button>
+</nav>
+<main>
+
+<section id="ringkasan" class="active">
+  <div id="testBanner" class="banner" style="display:none"></div>
+  <div class="grid">
+    <div class="card">
+      <h2>Live view</h2>
+      <img class="live" id="live" alt="live view">
+      <p class="note" id="liveNote"></p>
+    </div>
+    <div class="card">
+      <h2>Deteksi</h2>
+      <div class="big off" id="statusBig">-</div>
+      <dl>
+        <dt>Tingkat risiko</dt><dd id="dRisk">-</dd>
+        <dt>Postur</dt><dd id="dPosture">-</dd>
+        <dt>Confidence</dt><dd id="dConf">-</dd>
+        <dt>Orang terdeteksi</dt><dd id="dPeople">-</dd>
+        <dt>Gerakan</dt><dd id="dMotion">-</dd>
+        <dt>Kecepatan</dt><dd id="dFps">-</dd>
+        <dt>Waktu inferensi</dt><dd id="dInfer">-</dd>
+        <dt>Zona aktif</dt><dd id="dZone">-</dd>
+        <dt>Perintah terakhir</dt><dd id="dCmd">-</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h2>Lingkungan (DHT22 &amp; LDR)</h2>
+      <dl>
+        <dt>Suhu box</dt><dd id="eTemp">-</dd>
+        <dt>Kelembapan</dt><dd id="eHum">-</dd>
+        <dt>Sensor DHT22</dt><dd id="eDht">-</dd>
+        <dt>LDR (ADC)</dt><dd id="eLdr">-</dd>
+        <dt>Kondisi cahaya</dt><dd id="eDark">-</dd>
+        <dt>Lampu</dt><dd id="eLamp">-</dd>
+        <dt>Fan</dt><dd id="eFan">-</dd>
+        <dt>Suhu CPU (kontrol fan)</dt><dd id="eCpu">-</dd>
+        <dt>Port ESP32</dt><dd id="ePort">-</dd>
+        <dt>Data diperbarui</dt><dd id="eAge">-</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h2>Sistem Raspberry Pi</h2>
+      <dl>
+        <dt>Suhu CPU</dt><dd id="sCpu">-</dd>
+        <dt>Beban (1/5/15 mnt)</dt><dd id="sLoad">-</dd>
+        <dt>Memori</dt><dd id="sMem">-</dd>
+        <dt>Disk kosong</dt><dd id="sDisk">-</dd>
+        <dt>Uptime</dt><dd id="sUp">-</dd>
+        <dt>Alamat</dt><dd id="sIp">-</dd>
+        <dt>Service saferise-env</dt><dd id="sSvc">-</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="kalibrasi">
+  <div class="card">
+    <h2>Kalibrasi zona bahaya</h2>
+    <p class="note" style="margin-top:0">1) Klik <b>Ambil gambar baru</b>. 2) Klik di gambar untuk menaruh sudut zona
+      (searah jarum jam, tanpa garis menyilang). Titik bisa digeser. Gambar zona di <b>lantai/tempat orang berpijak</b>,
+      karena yang diuji adalah posisi kaki. 3) Klik <b>Simpan zona</b>. Zona langsung dipakai tanpa restart.</p>
+    <div class="row">
+      <button class="btn primary" id="btnCapture">Ambil gambar baru</button>
+      <button class="btn" id="btnUndo">Undo titik</button>
+      <button class="btn" id="btnClear">Hapus semua titik</button>
+      <button class="btn" id="btnLoad">Muat zona aktif</button>
+      <button class="btn primary" id="btnSaveZone">Simpan zona</button>
+      <button class="btn danger" id="btnResetZone">Pakai zona .env</button>
+    </div>
+    <canvas id="cal" width="640" height="480"></canvas>
+    <div class="msg" id="calMsg"></div>
+    <p class="note" id="calInfo"></p>
+    <pre id="calPts" style="max-height:120px"></pre>
+  </div>
+</section>
+
+<section id="tes">
+  <div class="grid">
+    <div class="card">
+      <h2>Tes status deteksi</h2>
+      <p class="note" style="margin-top:0">Memaksa status tertentu selama beberapa detik, lalu kembali ke deteksi asli.
+        Selalu tampil di live view dan halaman ini.</p>
+      <div class="row">
+        Status:
+        <select id="tStatus"><option>DANGER</option><option>NORMAL</option></select>
+        Durasi (detik): <input type="number" id="tDur" value="15" min="3" max="120" style="width:80px">
+      </div>
+      <label class="chk"><input type="checkbox" id="tMqtt"> <span>Kirim juga ke MQTT (aplikasi mobile).
+        <b>Awas:</b> jika backend notifikasi aktif, status DANGER bisa mengirim notifikasi ke pengguna.</span></label>
+      <label class="chk"><input type="checkbox" id="tAudio"> <span>Bunyikan audio alarm (butuh <code>AUDIO_ENABLED=1</code>)</span></label>
+      <div class="row">
+        <button class="btn danger" id="btnTest">Mulai tes</button>
+        <button class="btn" id="btnTestStop">Hentikan tes</button>
+      </div>
+      <div class="msg" id="testMsg"></div>
+    </div>
+    <div class="card">
+      <h2>Tes audio DFPlayer</h2>
+      <div class="row">
+        Track: <select id="aTrack"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        <button class="btn primary" id="btnPlay">Putar</button>
+        <button class="btn" id="btnStopAudio">Stop</button>
+      </div>
+      <p class="note">Audio hanya berbunyi jika <code>AUDIO_ENABLED=1</code> di .env dan DFPlayer terpasang.</p>
+      <div class="msg" id="audioMsg"></div>
+    </div>
+  </div>
+</section>
+
+<section id="log">
+  <div class="card">
+    <h2>Log service</h2>
+    <div class="row">
+      <select id="logUnit"><option>saferise-env</option><option>saferise-detect</option><option>saferise-admin</option></select>
+      <button class="btn primary" id="btnLog">Muat log</button>
+      <label class="chk" style="margin:0"><input type="checkbox" id="logAuto"> Muat otomatis tiap 5 detik</label>
+    </div>
+    <pre id="logText">Klik "Muat log".</pre>
+    <p class="note">Deteksi yang dijalankan manual lewat terminal tidak punya log di sini. Lihat terminalnya.</p>
+  </div>
+</section>
+
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const HDR = { 'X-Requested-With': 'saferise-admin', 'Content-Type': 'application/json' };
+
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: HDR, body: JSON.stringify(body || {}) });
+  let data = {};
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+  return data;
+}
+async function get(path) {
+  const r = await fetch(path, { headers: { 'X-Requested-With': 'saferise-admin' } });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+  return data;
+}
+function setMsg(el, text, ok) { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'bad'); }
+function num(v, d, unit) { return (v === null || v === undefined) ? '-' : Number(v).toFixed(d) + (unit || ''); }
+function yn(v, a, b) { return v === null || v === undefined ? '-' : (v ? a : b); }
+function dur(s) { if (s == null) return '-'; const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h + ' j ' + m + ' m'; }
+function setPill(el, text, cls) { el.textContent = text; el.className = 'pill ' + (cls || ''); }
+
+// ---------- Tabs ----------
+document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
+  document.querySelectorAll('main section').forEach((s) => s.classList.toggle('active', s.id === b.dataset.tab));
+  if (b.dataset.tab === 'kalibrasi') loadZoneInfo();
+  if (b.dataset.tab === 'log') loadLog();
+}));
+
+// ---------- Ringkasan ----------
+let liveSet = false, lastCfg = null;
+async function refresh() {
+  let s;
+  try { s = await get('/api/state'); } catch (e) { setPill($('#pPub'), 'Admin: terputus', 'bad'); return; }
+  lastCfg = s.config;
+  $('#camId').textContent = s.config.camera_id;
+  const det = s.detection, env = s.env;
+  const detAlive = det && s.detection_age_s !== null && s.detection_age_s < 6;
+  const envAlive = env && s.env_age_s !== null && s.env_age_s < 6;
+
+  setPill($('#pPub'), 'Deteksi: ' + (detAlive ? 'hidup' : 'mati'), detAlive ? 'ok' : 'bad');
+  setPill($('#pEnv'), 'Lingkungan: ' + (envAlive ? 'hidup' : 'mati'), envAlive ? 'ok' : 'bad');
+  setPill($('#pMqtt'), 'MQTT: ' + (detAlive ? (det.mqtt_connected ? 'terhubung' : 'putus') : '-'), detAlive ? (det.mqtt_connected ? 'ok' : 'bad') : '');
+  setPill($('#pAudio'), 'Audio: ' + (s.config.audio_enabled ? 'aktif' : 'nonaktif'), s.config.audio_enabled ? 'ok' : 'warn');
+
+  if (!liveSet) { $('#live').src = location.protocol + '//' + location.hostname + ':' + s.config.mjpeg_port + '/stream'; liveSet = true; }
+  $('#liveNote').textContent = detAlive ? '' : 'Live view tidak tersedia: program deteksi tidak berjalan.';
+
+  const big = $('#statusBig');
+  if (detAlive) { big.textContent = det.status; big.className = 'big' + (det.status === 'DANGER' ? ' danger' : ''); }
+  else { big.textContent = 'TIDAK AKTIF'; big.className = 'big off'; }
+  const d = detAlive ? det : {};
+  $('#dRisk').textContent = d.risk_level || '-';
+  $('#dPosture').textContent = d.posture || '-';
+  $('#dConf').textContent = d.confidence != null ? num(d.confidence, 2) : '-';
+  $('#dPeople').textContent = d.person_count != null ? d.person_count : '-';
+  $('#dMotion').textContent = yn(d.motion, 'ada gerakan', 'diam');
+  $('#dFps').textContent = num(d.fps, 1, ' frame/dtk');
+  $('#dInfer').textContent = num(d.infer_ms, 0, ' ms');
+  $('#dZone').textContent = d.zone_source ? (d.zone_source + (d.zone_error ? ' (zona .json ditolak)' : '')) : '-';
+  $('#dCmd').textContent = d.last_command ? (d.last_command.ok ? 'OK: ' : 'GAGAL: ') + d.last_command.message : '-';
+  const tb = $('#testBanner');
+  if (d.test) {
+    tb.style.display = 'block';
+    tb.textContent = 'MODE TES: status dipaksa ' + d.test.status + ' (sisa ' + Math.ceil(d.test.remaining_s) + ' dtk)' +
+      (d.test.mqtt ? ' | kirim ke MQTT' : '') + (d.test.audio ? ' | audio' : '');
+  } else tb.style.display = 'none';
+
+  const e = envAlive ? env : {};
+  $('#eTemp').textContent = num(e.temperature_c, 1, ' °C');
+  $('#eHum').textContent = num(e.humidity_pct, 1, ' %');
+  $('#eDht').textContent = e.temp_sensor_ok === undefined ? '-' : (e.temp_sensor_ok ? 'OK' : 'GAGAL BACA');
+  $('#eLdr').textContent = e.ldr_adc != null ? e.ldr_adc : (envAlive ? 'tidak ada data ESP32' : '-');
+  $('#eDark').textContent = yn(e.is_dark, 'gelap', 'terang');
+  $('#eLamp').textContent = yn(e.lamp_on, 'MENYALA', 'mati');
+  $('#eFan').textContent = yn(e.fan_on, 'MENYALA', 'mati');
+  $('#eCpu').textContent = e.cpu_temp_c != null ? num(e.cpu_temp_c, 1, ' °C') : 'nonaktif';
+  $('#ePort').textContent = e.ldr_port || '-';
+  $('#eAge').textContent = s.env_age_s != null ? num(s.env_age_s, 0, ' dtk lalu') : '-';
+
+  const y = s.system;
+  $('#sCpu').textContent = num(y.cpu_temp_c, 1, ' °C');
+  $('#sLoad').textContent = y.load ? y.load.join(' / ') : '-';
+  $('#sMem').textContent = y.mem_total_mb ? y.mem_used_mb + ' / ' + y.mem_total_mb + ' MB' : '-';
+  $('#sDisk').textContent = y.disk_free_gb != null ? y.disk_free_gb + ' GB (dari ' + y.disk_total_gb + ' GB)' : '-';
+  $('#sUp').textContent = dur(y.uptime_s);
+  $('#sIp').textContent = (y.hostname || '-') + ' / ' + (y.ip || '-');
+  $('#sSvc').textContent = s.services['saferise-env'];
+}
+setInterval(() => { if (!document.hidden) refresh(); }, 1500);
+refresh();
+
+// ---------- Kalibrasi ----------
+const cv = $('#cal'), ctx = cv.getContext('2d');
+let img = null, pts = [], activeZone = null, dragIdx = -1, fw = 640, fh = 480;
+
+function draw() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (img) ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  else { ctx.fillStyle = '#888'; ctx.font = '16px sans-serif'; ctx.fillText('Klik "Ambil gambar baru"', 20, 40); }
+  if (activeZone && activeZone.length > 2) {
+    ctx.setLineDash([6, 4]); ctx.strokeStyle = '#bbbbbb'; ctx.lineWidth = 2; ctx.beginPath();
+    activeZone.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (pts.length) {
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    if (pts.length > 2) { ctx.closePath(); ctx.fillStyle = 'rgba(255,140,0,0.28)'; ctx.fill(); }
+    ctx.strokeStyle = '#ff8c00'; ctx.lineWidth = 2; ctx.stroke();
+    pts.forEach((p, i) => { ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, 7); ctx.fillStyle = '#ff8c00'; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.fillText(String(i + 1), p[0] + 8, p[1] - 8); });
+  }
+  $('#calPts').textContent = JSON.stringify(pts);
+}
+function toFrame(ev) {
+  const r = cv.getBoundingClientRect();
+  const x = Math.max(0, Math.min(cv.width - 1, Math.round((ev.clientX - r.left) * cv.width / r.width)));
+  const y = Math.max(0, Math.min(cv.height - 1, Math.round((ev.clientY - r.top) * cv.height / r.height)));
+  return [x, y];
+}
+cv.addEventListener('pointerdown', (ev) => {
+  const p = toFrame(ev), r = cv.getBoundingClientRect(), tol = 14 * cv.width / r.width;
+  dragIdx = pts.findIndex((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= tol);
+  if (dragIdx < 0) pts.push(p);
+  cv.setPointerCapture(ev.pointerId); draw();
+});
+cv.addEventListener('pointermove', (ev) => { if (dragIdx >= 0) { pts[dragIdx] = toFrame(ev); draw(); } });
+cv.addEventListener('pointerup', () => { dragIdx = -1; });
+
+async function loadZoneInfo() {
+  try {
+    const z = await get('/api/zone');
+    activeZone = (z.saved && z.saved.points) || z.active || null;
+    window._zoneInfo = z;
+    $('#calInfo').textContent = 'Ukuran frame yang dipakai: ' + z.frame.width + 'x' + z.frame.height +
+      ' | sumber zona aktif: ' + (z.source || 'tidak diketahui (deteksi mati?)') +
+      (z.zone_error ? ' | zona tersimpan DITOLAK: ' + z.zone_error : '');
+    draw();
+  } catch (e) { setMsg($('#calMsg'), e.message, false); }
+}
+$('#btnCapture').addEventListener('click', async () => {
+  const b = $('#btnCapture'); b.disabled = true; setMsg($('#calMsg'), 'Mengambil gambar...', true);
+  try {
+    const r = await fetch('/api/capture', { method: 'POST', headers: HDR, body: '{}' });
+    if (!r.ok) { let m = 'HTTP ' + r.status; try { m = (await r.json()).error; } catch (e) {} throw new Error(m); }
+    const url = URL.createObjectURL(await r.blob());
+    const im = new Image();
+    im.onload = () => { img = im; fw = im.naturalWidth; fh = im.naturalHeight; cv.width = fw; cv.height = fh; draw();
+      setMsg($('#calMsg'), 'Gambar ' + fw + 'x' + fh + ' siap. Klik untuk menaruh titik zona.', true); };
+    im.src = url;
+    loadZoneInfo();
+  } catch (e) { setMsg($('#calMsg'), e.message, false); }
+  b.disabled = false;
+});
+$('#btnUndo').addEventListener('click', () => { pts.pop(); draw(); });
+$('#btnClear').addEventListener('click', () => { pts = []; draw(); });
+$('#btnLoad').addEventListener('click', () => { if (activeZone) { pts = activeZone.map((p) => p.slice()); draw(); } else setMsg($('#calMsg'), 'Belum ada zona aktif.', false); });
+$('#btnSaveZone').addEventListener('click', async () => {
+  if (pts.length < 3) return setMsg($('#calMsg'), 'Minimal 3 titik.', false);
+  try {
+    const r = await post('/api/zone', { points: pts, frame_width: fw, frame_height: fh });
+    activeZone = r.points; setMsg($('#calMsg'), 'Zona disimpan (' + r.points.length + ' titik). Langsung dipakai deteksi.', true); draw();
+  } catch (e) { setMsg($('#calMsg'), e.message, false); }
+});
+$('#btnResetZone').addEventListener('click', async () => {
+  if (!confirm('Hapus zona hasil kalibrasi dan pakai DANGER_ZONE_POINTS dari .env?')) return;
+  try { await post('/api/zone/reset'); setMsg($('#calMsg'), 'Zona kalibrasi dihapus; deteksi memakai zona .env.', true); loadZoneInfo(); }
+  catch (e) { setMsg($('#calMsg'), e.message, false); }
+});
+draw();
+
+// ---------- Tes ----------
+async function waitCommand(id, msgEl) {
+  for (let i = 0; i < 12; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    try {
+      const s = await get('/api/state');
+      const c = s.detection && s.detection.last_command;
+      if (c && c.id === id) return setMsg(msgEl, (c.ok ? 'OK: ' : 'GAGAL: ') + c.message, c.ok);
+    } catch (e) {}
+  }
+  setMsg(msgEl, 'Perintah terkirim, tetapi belum ada konfirmasi. Apakah program deteksi berjalan?', false);
+}
+$('#btnTest').addEventListener('click', async () => {
+  const mqtt = $('#tMqtt').checked, status = $('#tStatus').value;
+  if (mqtt && status === 'DANGER' && !confirm('Status DANGER akan dikirim ke MQTT dan bisa memicu notifikasi ke pengguna aplikasi. Lanjut?')) return;
+  try {
+    const r = await post('/api/test', { status, duration: Number($('#tDur').value), mqtt, audio: $('#tAudio').checked });
+    setMsg($('#testMsg'), 'Mengirim perintah...', true); waitCommand(r.command_id, $('#testMsg'));
+  } catch (e) { setMsg($('#testMsg'), e.message, false); }
+});
+$('#btnTestStop').addEventListener('click', async () => {
+  try { const r = await post('/api/test/clear'); waitCommand(r.command_id, $('#testMsg')); } catch (e) { setMsg($('#testMsg'), e.message, false); }
+});
+async function audio(action) {
+  try { const r = await post('/api/audio', { action, track: Number($('#aTrack').value) }); setMsg($('#audioMsg'), 'Mengirim perintah...', true); waitCommand(r.command_id, $('#audioMsg')); }
+  catch (e) { setMsg($('#audioMsg'), e.message, false); }
+}
+$('#btnPlay').addEventListener('click', () => audio('play'));
+$('#btnStopAudio').addEventListener('click', () => audio('stop'));
+
+// ---------- Log ----------
+async function loadLog() {
+  try { const r = await get('/api/logs?unit=' + encodeURIComponent($('#logUnit').value) + '&n=100'); $('#logText').textContent = r.text; }
+  catch (e) { $('#logText').textContent = e.message; }
+}
+$('#btnLog').addEventListener('click', loadLog);
+$('#logUnit').addEventListener('change', loadLog);
+setInterval(() => { if ($('#logAuto').checked && $('#log').classList.contains('active')) loadLog(); }, 5000);
+</script>
+</body>
+</html>

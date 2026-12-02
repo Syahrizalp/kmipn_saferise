@@ -1,0 +1,13 @@
+[Unit]
+Description=SafeRise environment controller (LDR + DHT22 + relay)
+After=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/saferise_python
+ExecStart=/home/pi/saferise_python/.venv/bin/python app/environment_controller.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
